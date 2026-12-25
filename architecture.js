@@ -1,5 +1,5 @@
 // Draw both views from the same wall runs and openings. Coordinates follow the source sheet.
-const communal=n=>/^(거실|주방·식당|식당|가족실|복도|통로)$/.test(n)
+const communal=n=>/^(거실|거실 입구|주방·식당|식당|가족실|복도|통로)$/.test(n)
 function surface(n){
  if(/욕실/.test(n))return 'bath'
  if(/현관|다용도|실외기|발코니|테라스/.test(n))return 'tile'
@@ -144,8 +144,14 @@ function flatPlan(info){
   if(/욕실/.test(n)){tx+=w*(parts.some(e=>e.kind==='door'&&e.v&&e.p===x&&(e.a===n||e.b===n))?-.14:.14);ty-=h*.12;size=Math.min(size,4.3)}
   if(/주방/.test(n)){tx+=w*.09;size=5.2}
   if(n==='현관')tx+=3
-  if(!/복도|통로/.test(n))labels+='<text text-anchor="middle" dominant-baseline="central" x="'+tx+'" y="'+ty+'" font-size="'+size+'" fill="#302a23" stroke="#fff" stroke-opacity=".6" stroke-width=".85" paint-order="stroke">'+n+'</text>'
-  targets+=rect+' class="roomHit" onclick="setRoom('+i+')" fill="transparent"><title>'+n+' · '+dimensions(info,i).w+' × '+dimensions(info,i).d+' mm</title></rect>'
+  if(!/복도|통로|거실 입구/.test(n))labels+='<text text-anchor="middle" dominant-baseline="central" x="'+tx+'" y="'+ty+'" font-size="'+size+'" fill="#302a23" stroke="#fff" stroke-opacity=".6" stroke-width=".85" paint-order="stroke">'+n+'</text>'
+  const m=dimensions(info,i)
+  if(markRoom(m,i)){
+   const text=labelSize(m),font=Math.min(8.2,(w-4)/(text.length*.52),h*.21)
+   const center=(x+u)/2,base=Math.min(v-font,ty+size*.64+font)
+   labels+='<text class="planSize" text-anchor="middle" dominant-baseline="central" x="'+center+'" y="'+base+'" font-size="'+font+'" fill="#00564c" stroke="white" stroke-width="1.75" paint-order="stroke">'+text+'</text>'
+  }
+  targets+=rect+' class="roomHit" onclick="setRoom('+i+')" fill="transparent"><title>'+n+'</title></rect>'
  })
  return '<svg class="flatPlan" viewBox="-4 -10 '+(width+12)+' '+(depth+25)+'">'+materials()+floor+rooms.map(room=>fixtureSVG(room,parts)).join('')+parts.map(wallSVG).join('')+labels+targets+'</svg>'
 }

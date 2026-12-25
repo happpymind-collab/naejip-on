@@ -160,3 +160,18 @@ dialog .whatIf{grid-template-columns:1fr 1fr}
  #paperReport tr:nth-child(7),#paperReport tr:nth-last-child(2){font-weight:bold}
  #paperReport p{margin:6pt 0}
 }
+.sizeBar,.drawingLinks{display:flex;align-items:center;gap:8px 14px;flex-wrap:wrap;font-size:13px;color:#486574;margin-top:12px}
+.sizeBar button{display:inline-flex;align-items:center;gap:9px;background:#f0f4f5;color:#324955;font-size:14px;padding:7px 11px;border-radius:20px}
+.sizeBar i{background:#768792;padding:3px;width:34px;border-radius:12px}
+.sizeBar i:after{content:"";display:block;background:white;height:14px;width:14px;border-radius:50%}
+.sizeBar [aria-checked=true]{color:#006659;background:#e3f6f0}
+.sizeBar [aria-checked=true] i{background:#007e6d}
+.sizeBar [aria-checked=true] i:after{transform:translateX(14px)}
+.hideSizes .planSize{opacity:0;visibility:hidden!important}
+.planSize{pointer-events:none}
+#stage.view3D{overflow:hidden}
+.modelSize{position:absolute;transform:translate(-50%,-50%);white-space:pre;text-align:center;font-size:clamp(10px,1vw,13px);font-weight:600;line-height:1.35;letter-spacing:-.025em;color:white;background:#103d3cee;border-radius:7px;padding:3px 6px;box-shadow:0 2px 5px #163d3c33}
+.drawingLinks a{color:#00685b;text-decoration:underline;text-underline-offset:3px}
+.floor aside .amount{font-size:clamp(17px,1.42vw,21px)}
+.floor .roomList button{gap:4px;flex-wrap:wrap}
+.floor .roomList span{font-variant-numeric:tabular-nums;font-size:13px}
