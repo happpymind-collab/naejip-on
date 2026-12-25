@@ -93,6 +93,13 @@ function togglePlanSizes(button){
  button.setAttribute('aria-checked',String(showPlanSizes))
  $('stage').classList.toggle('hideSizes',!showPlanSizes)
  try{localStorage.setItem('naejip.planSizes',showPlanSizes?'on':'off')}catch{}
+ if(typeof updateModelSizes==='function')updateModelSizes()
+}
+// One axis of a dimension line: "4.6m" (drawing / measured) or "약 3.9m" (estimated from scale).
+function dimText(v,approx,real){
+ const m=v/1000,one=Math.round(m*10)/10
+ const num=Math.abs(m*10-Math.round(m*10))<.05?one.toFixed(1):m.toFixed(2)
+ return (real?'실측 ':'')+(approx?'약 ':'')+num+'m'
 }
 function labelSize(m){
  const axis=(v,a)=>(a?'약 ':'')+Number(v/1000).toString()

@@ -170,7 +170,9 @@ dialog .whatIf{grid-template-columns:1fr 1fr}
 .hideSizes .planSize{opacity:0;visibility:hidden!important}
 .planSize{pointer-events:none}
 #stage.view3D{overflow:hidden}
-.modelSize{position:absolute;transform:translate(-50%,-50%);white-space:pre;text-align:center;font-size:clamp(10px,1vw,13px);font-weight:600;line-height:1.35;letter-spacing:-.025em;color:white;background:#103d3cee;border-radius:7px;padding:3px 6px;box-shadow:0 2px 5px #163d3c33}
+.modelSize{position:absolute;transform:translate(-50%,-50%);white-space:pre;text-align:center;font-size:clamp(10px,1vw,13px);font-weight:600;line-height:1.35;letter-spacing:-.025em;color:white;background:#103d3cee;border-radius:7px;padding:3px 6px;box-shadow:0 2px 5px #163d3c33;pointer-events:none}
+.modelDim{background:#fffffff0;color:#0f4c43;border:1px solid #0f4c4340;box-shadow:0 2px 5px #163d3c26;font-size:clamp(10px,.92vw,12.5px);padding:2px 6px;border-radius:6px;font-weight:700;font-variant-numeric:tabular-nums}
+.modelDim.approx{background:#ffffffde;color:#32756c;border:1px dashed #3f8b80a6;font-style:italic;font-weight:600}
 .drawingLinks a{color:#00685b;text-decoration:underline;text-underline-offset:3px}
 .floor aside .amount{font-size:clamp(17px,1.42vw,21px)}
 .floor .roomList button{gap:4px;flex-wrap:wrap}

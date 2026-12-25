@@ -91,7 +91,43 @@ function materials(){
  }
  const tile=(id,col)=>'<pattern id="'+id+'" width="6" height="6" patternUnits="userSpaceOnUse"><rect width="6" height="6" fill="'+col+'" stroke="#aab7ba" stroke-width=".21"/></pattern>'
  return '<defs>'+wood('oak','#e1a55e')+wood('cream','#faebc4')+tile('bath','#e5f2f3')+tile('tile','#efeeeb')+tile('linen','#f7f3eb')+
- '<filter id="inset" x="-15%" y="-15%" width="130%" height="130%"><feGaussianBlur stdDeviation="1.9"/></filter></defs>'
+ '<filter id="inset" x="-15%" y="-15%" width="130%" height="130%"><feGaussianBlur stdDeviation="1.9"/></filter>'+dimMarkers()+'</defs>'
+}
+// Arrow heads for the dimension lines: solid = drawing / measured, soft = estimated ("약").
+function dimMarkers(){
+ const heads=[['dimArrow','#0f4c43',10,'M0 .8 L10 5 L0 9.2 L2.6 5 Z'],['dimArrowRev','#0f4c43',0,'M10 .8 L0 5 L10 9.2 L7.4 5 Z'],['dimArrowA','#3f8b80',10,'M0 .8 L10 5 L0 9.2 L2.6 5 Z'],['dimArrowARev','#3f8b80',0,'M10 .8 L0 5 L10 9.2 L7.4 5 Z']]
+ return heads.map(([id,color,refX,d])=>'<marker id="'+id+'" viewBox="0 0 10 10" refX="'+refX+'" refY="5" markerWidth="5.2" markerHeight="5.2" orient="auto" markerUnits="userSpaceOnUse"><path d="'+d+'" fill="'+color+'"/></marker>').join('')
+}
+function textW(t,fs){let s=0;for(const ch of t){const c=ch.codePointAt(0);s+=c>0x2E7F?fs*.98:ch===' '?fs*.3:fs*.58}return s}
+// Horizontal and vertical double-headed arrows along the room's inner walls, with pill-backed labels.
+function dimensionSVG(m,x,y,u,v){
+ const w=u-x,h=v-y,min=Math.min(w,h)
+ if(min<20)return null
+ const fs=Math.max(3.6,Math.min(8.4,min*.12)),pad=Math.max(3,Math.min(6,min*.075))
+ const solid='#0f4c43',soft='#3f8b80',pillH=fs*1.55,padX=fs*.42,sw=.85
+ let body='',left=x+2,bottom=v-2
+ const hy=v-pad,hx1=x+pad,hx2=u-pad,cx=(x+u)/2
+ const hText=dimText(m.w,m.approxW,m.real),hApprox=m.approxW&&!m.real
+ const hw=textW(hText,fs)+padX*2
+ if(hx2-hx1>hw+5){
+  const col=hApprox?soft:solid
+  body+='<line x1="'+hx1+'" y1="'+hy+'" x2="'+hx2+'" y2="'+hy+'" stroke="'+col+'" stroke-width="'+sw+'"'+(hApprox?' stroke-dasharray="2.3 1.5"':'')+' marker-start="url(#dimArrow'+(hApprox?'ARev':'Rev')+')" marker-end="url(#dimArrow'+(hApprox?'A':'')+')"/>'
+  body+='<rect x="'+(cx-hw/2)+'" y="'+(hy-pillH/2)+'" width="'+hw+'" height="'+pillH+'" rx="'+(pillH*.3)+'" fill="#fff" fill-opacity=".9" stroke="'+col+'" stroke-opacity=".3" stroke-width=".32"/>'
+  body+='<text x="'+cx+'" y="'+hy+'" text-anchor="middle" dominant-baseline="central" font-size="'+fs+'" fill="'+col+'"'+(hApprox?' font-style="italic"':'')+'>'+hText+'</text>'
+  bottom=hy-pillH/2-1.4
+ }
+ const vx=x+pad,vy1=y+pad,vy2=v-pad,cy=(y+v)/2
+ const vText=dimText(m.d,m.approxD,m.real),vApprox=m.approxD&&!m.real
+ const vw=textW(vText,fs)+padX*2
+ if(vy2-vy1>pillH+6){
+  const col=vApprox?soft:solid
+  body+='<line x1="'+vx+'" y1="'+vy1+'" x2="'+vx+'" y2="'+vy2+'" stroke="'+col+'" stroke-width="'+sw+'"'+(vApprox?' stroke-dasharray="2.3 1.5"':'')+' marker-start="url(#dimArrow'+(vApprox?'ARev':'Rev')+')" marker-end="url(#dimArrow'+(vApprox?'A':'')+')"/>'
+  const lx=vx+fs*.4
+  body+='<rect x="'+lx+'" y="'+(cy-pillH/2)+'" width="'+vw+'" height="'+pillH+'" rx="'+(pillH*.3)+'" fill="#fff" fill-opacity=".9" stroke="'+col+'" stroke-opacity=".3" stroke-width=".32"/>'
+  body+='<text x="'+(lx+padX)+'" y="'+cy+'" text-anchor="start" dominant-baseline="central" font-size="'+fs+'" fill="'+col+'"'+(vApprox?' font-style="italic"':'')+'>'+vText+'</text>'
+  left=lx+vw+1.8
+ }
+ return {svg:'<g class="planSize dimPlan" pointer-events="none">'+body+'</g>',left,right:u-2,top:y+2,bottom}
 }
 function wallSVG(e){
  if(e.kind==='open')return ''
@@ -133,27 +169,31 @@ function fixtureSVG([n,x,y,u,v],edges){
 function flatPlan(info){
  const {rooms,width,depth}=info
  const parts=architecture(info)
- let floor='',labels='',targets=''
+ let floor='',labels='',targets='',dims=''
  rooms.forEach((room,i)=>{
   const [n,x,y,u,v]=room,w=u-x,h=v-y
   const rect='<rect x="'+x+'" y="'+y+'" width="'+w+'" height="'+h+'"'
   floor+=rect+' fill="url(#'+surface(n)+')"/>'
-  if(!communal(n))floor+='<g clip-path="url(#room'+i+')"><clipPath id="room'+i+'">'+rect+'/></clipPath>'+rect+' stroke="#6e441c" stroke-width="5" fill="none" opacity=".24" filter="url(#inset)"/></g>'
-  let size=Math.min(6.3,(w-4)/n.length,h*.32)
-  let tx=(x+u)/2,ty=(y+v)/2
-  if(/욕실/.test(n)){tx+=w*(parts.some(e=>e.kind==='door'&&e.v&&e.p===x&&(e.a===n||e.b===n))?-.14:.14);ty-=h*.12;size=Math.min(size,4.3)}
-  if(/주방/.test(n)){tx+=w*.09;size=5.2}
-  if(n==='현관')tx+=3
-  if(!/복도|통로|거실 입구/.test(n))labels+='<text text-anchor="middle" dominant-baseline="central" x="'+tx+'" y="'+ty+'" font-size="'+size+'" fill="#302a23" stroke="#fff" stroke-opacity=".6" stroke-width=".85" paint-order="stroke">'+n+'</text>'
-  const m=dimensions(info,i)
-  if(markRoom(m,i)){
-   const text=labelSize(m),font=Math.min(8.2,(w-4)/(text.length*.52),h*.21)
-   const center=(x+u)/2,base=Math.min(v-font,ty+size*.64+font)
-   labels+='<text class="planSize" text-anchor="middle" dominant-baseline="central" x="'+center+'" y="'+base+'" font-size="'+font+'" fill="#00564c" stroke="white" stroke-width="1.75" paint-order="stroke">'+text+'</text>'
+  if(!communal(n))floor+='<g clip-path="url(#room'+i+')"><clipPath id="room'+i+'">'+rect+'/</clipPath>'+rect+' stroke="#6e441c" stroke-width="5" fill="none" opacity=".24" filter="url(#inset)"/></g>'
+  const m=dimensions(info,i),marked=markRoom(m,i)
+  const dim=marked?dimensionSVG(m,x,y,u,v):null
+  let tx=(x+u)/2,ty=(y+v)/2,size
+  if(dim){
+   dims+=dim.svg
+   const aw=dim.right-dim.left,ah=dim.bottom-dim.top
+   size=Math.max(2.8,Math.min(7.2,aw/Math.max(1,n.length*.98),ah*.55))
+   tx=(dim.left+dim.right)/2;ty=Math.max(dim.top+size*.55,Math.min(dim.bottom-size*.55,(y+v)/2))
+   if(aw<6||ah<5||aw<n.length*2.6)size=0
+  }else{
+   size=Math.min(6.3,(w-4)/n.length,h*.32)
+   if(/욕실/.test(n)){tx+=w*(parts.some(e=>e.kind==='door'&&e.v&&e.p===x&&(e.a===n||e.b===n))?-.14:.14);ty-=h*.12;size=Math.min(size,4.3)}
+   if(/주방/.test(n)){tx+=w*.09;size=5.2}
+   if(n==='현관')tx+=3
   }
+  if(size>0&&!/복도|통로|거실 입구/.test(n))labels+='<text text-anchor="middle" dominant-baseline="central" x="'+tx+'" y="'+ty+'" font-size="'+size+'" fill="#302a23" stroke="#fff" stroke-opacity=".6" stroke-width=".85" paint-order="stroke">'+n+'</text>'
   targets+=rect+' class="roomHit" onclick="setRoom('+i+')" fill="transparent"><title>'+n+'</title></rect>'
  })
- return '<svg class="flatPlan" viewBox="-4 -10 '+(width+12)+' '+(depth+25)+'">'+materials()+floor+rooms.map(room=>fixtureSVG(room,parts)).join('')+parts.map(wallSVG).join('')+labels+targets+'</svg>'
+ return '<svg class="flatPlan" viewBox="-4 -10 '+(width+12)+' '+(depth+25)+'">'+materials()+floor+rooms.map(room=>fixtureSVG(room,parts)).join('')+parts.map(wallSVG).join('')+dims+labels+targets+'</svg>'
 }
 
 let sourceSection=0,furniture=true,tall=false
