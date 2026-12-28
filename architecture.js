@@ -197,9 +197,21 @@ function flatPlan(info){
 }
 
 let sourceSection=0,furniture=true,tall=false
-const sourceFrames=[[334,900,254,257],[309,910,335,245],[329,865,221,314],[320,855,222,328],[281,909,337,242],[308,843,241,315],[244,875,373,237]]
+// 고화질 공식 단독 평면도(760×881) 안 세대 평면 영역 [left,top,w,h]. 옵션은 이미지 전체를 쓴다.
+const planFrames={'59':[222,212,383,368],'84A':[195,248,500,338],'84B':[228,176,315,452],'84C':[228,168,300,455],'101A':[168,246,472,318],'101B':[205,118,345,459],'132P':[85,192,570,320]}
+// 분양 페이지 전체 캡처(800×1350): [동별 위치, 전체]
+const pageFrames=[[120,100,560,425],[0,0,800,1350]]
+function sourceSpec(info){
+ if(sourceSection<2){
+  const f=sourceSection===0?planFrames[info.type]:[0,0,760,881]
+  return {src:'plans/'+info.index+'.jpg?v=hq',nw:760,left:f[0],top:f[1],w:f[2],h:f[3]}
+ }
+ const f=pageFrames[sourceSection-2]
+ return {src:'plans/'+info.index+'-page.jpg',nw:800,left:f[0],top:f[1],w:f[2],h:f[3]}
+}
 function sourcePlan(info){
- return '<div id="sourceBox"><img alt="'+info.type+'형 확장형 분양 평면도" src="plans/'+info.index+'.jpg" draggable="false"></div>'
+ const spec=sourceSpec(info)
+ return '<div id="sourceBox"><img alt="'+info.type+'형 확장형 분양 평면도" src="'+spec.src+'" draggable="false"></div>'
 }
 function planTools(){
  return '<div class="row wrap controls"><div class="flex wrap">'+(mode==='원본'?['세대 평면','옵션','동별 위치','전체'].map((s,i)=>btn(s,'sourceSection='+i+';render()',i===sourceSection?'active':'')).join(''): '<small>공간을 선택하면 치수를 확인할 수 있어요.</small>')+'</div><div class="flex"><button id="minus">−</button><button id="plus">＋</button><button id="reset">맞춤</button></div></div>'
@@ -207,7 +219,8 @@ function planTools(){
 function mountPaper(stage){
  const info=floorInfo(),original=mode==='원본'
  const sheet=original?$('sourceBox'):stage.querySelector('svg')
- const [left,top,w,h]=original?[sourceFrames[info.index-9],[177,785,520,545],[120,100,560,425],[0,0,800,1350]][sourceSection]:[0,0,info.width+12,info.depth+25]
+ const spec=original?sourceSpec(info):{nw:info.width+12,left:0,top:0,w:info.width+12,h:info.depth+25}
+ const {left,top,w,h,nw}=spec
  let factor=1
  function fit(){
   const ratio=Math.min(stage.clientWidth/w,stage.clientHeight/h)*factor
@@ -215,7 +228,7 @@ function mountPaper(stage){
   sheet.style.margin=''+Math.max(0,(stage.clientHeight-h*ratio)/2)+'px auto 0'
   if(original){
    const image=sheet.firstChild
-   image.style.cssText='width:'+800*ratio+'px;left:'+(-left*ratio)+'px;top:'+(-top*ratio)+'px'
+   image.style.cssText='width:'+nw*ratio+'px;left:'+(-left*ratio)+'px;top:'+(-top*ratio)+'px'
   }
  }
  function change(n){
