@@ -123,7 +123,7 @@ function calculator(){
   $('interestResult').innerHTML=invalidLoan?empty('중도금 일정, 금리, 지정기간 시작일과 상환일을 확인하세요.'):a.lines.map(l=>pair(esc(l.title)+' · '+l.rate+'% 후불',won(l.late))).join('')+pair('후불이자 합계',won(a.late))+pair('이후 직접 납부',won(a.direct))+pair('예상 이자 합계',won(a.late+a.direct))
   if(!commit)return
   if(options.autoLoan&&invalidLoan)return alert('자동 계산에 필요한 입력값과 날짜를 확인하세요.')
-  if(!options.autoTax)s.fund[0]=Number(d.taxInput);if(options.autoLoan)s.balance=null; s.calc=options;s.tasks=tasks;save()
+  if(!options.autoTax)s.fund[0]=Number(d.taxInput);if(options.autoLoan)s.balance=null; s.calc=options;s.tasks=tasks;save();trackEvent('calc_done',{source:'calculator'})
  }
  modal.querySelector('form').oninput=e=>{if(e.target.name==='rate')e.currentTarget.elements.autoLoan.checked=true;update()};update()
 }

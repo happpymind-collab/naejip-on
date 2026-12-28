@@ -188,7 +188,7 @@ function checkSet(id,v){
  if(v)s.checkStates[id]=v;else delete s.checkStates[id]
  save()
 }
-function checkToggle(id,on){checkSet(id,on?'d':'')}
+function checkToggle(id,on){if(on&&cState(id)!=='d')trackEvent('check_done',{item:id});checkSet(id,on?'d':'')}
 function checkNa(id){checkSet(id,cState(id)==='n'?'':'n')}
 function checkSetMode(m){checkMode=m;drawCheck()}
 function checkSetFilter(f){checkFilter=f;drawCheck()}
@@ -302,6 +302,7 @@ function checkBulk(sid){
  const prev={};ids.forEach(id=>{prev[id]=s.checkStates[id]||'';s.checkStates[id]='d'})
  lastBulk={ids,prev}
  save()
+ trackEvent('check_done',{bulk:true,section:sid,count:ids.length})
  checkToast(sec.title+' · '+ids.length+'개 완료',true)
 }
 function undoBulk(){

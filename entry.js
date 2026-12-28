@@ -11,7 +11,7 @@ function paymentEditor(){
   const updated=read()
   if(updated.some(t=>!t.title))return alert('일정명을 입력하세요.')
   if(updated.some(t=>t.k===1&&t.loan>t.amount))return alert('중도금보다 대출 원금이 큽니다. 계산 설정에서 원금을 먼저 수정하세요.')
-  s.tasks=[...updated,...s.tasks.filter(t=>t.k>=3)];save()
+  s.tasks=[...updated,...s.tasks.filter(t=>t.k>=3)];save();trackEvent('calc_done',{source:'payments'})
  })
  modal.classList.add('wide')
  const formEl=modal.querySelector('form')
@@ -69,7 +69,7 @@ function budgetForm(){
   if(!auto&&toWon(d.balance)>sum(s.tasks.filter(t=>t.done&&t.k===1).map(t=>toWon(t.amount))))return alert('대출 잔액이 납부한 중도금보다 큽니다. 먼저 납부 내역을 확인하세요.')
   s.saleDate=d.saleDate;s.options=+d.options;s.optionPaid=+d.optionPaid;s.taxOptions=selected
   if(!auto)s.balance=d.balance===''?null:+d.balance
-  s.fund=s.fund.map((v,i)=>d['n'+i]==null?v:+d['n'+i]);save()
+  s.fund=s.fund.map((v,i)=>d['n'+i]==null?v:+d['n'+i]);save();trackEvent('calc_done',{source:'budget'})
  })
  modal.classList.add('wide')
  const formEl=modal.querySelector('form')

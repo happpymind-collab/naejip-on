@@ -42,7 +42,7 @@ function taxSummary(c){
  return c.autoTax?[homeCounts[c.homes||0],regions[c.regulated?1:0],areaBands[+(c.area>85)]].join(' · '):'직접 입력'
 }
 function toolsRow(){
- return '<div class="reportTools">'+btn('백업 및 복원','backup()','soft')+btn('엑셀용 CSV 저장','exportCSV()')+btn('인쇄 / PDF 저장','printReport()')+'</div>'
+ return '<div class="reportTools">'+btn('요약 공유','shareModal()','soft')+btn('백업 및 복원','backup()','soft')+btn('엑셀용 CSV 저장','exportCSV()')+btn('인쇄 / PDF 저장','printReport()')+'</div>'
 }
 function reportRows(){
  const b=ledger(),p=purchaseCosts(b),a=b.a
