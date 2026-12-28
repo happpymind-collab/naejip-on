@@ -221,7 +221,9 @@ function mountPaper(stage){
  const sheet=original?$('sourceBox'):stage.querySelector('svg')
  const spec=original?sourceSpec(info):{nw:info.width+12,left:0,top:0,w:info.width+12,h:info.depth+25}
  const {left,top,w,h,nw}=spec
- let factor=1
+ let factor=1,drag=null,dragEnded=0,touchAt=0,tap={t:0,x:0,y:0}
+ // Zoomed in = the sheet overflows the scrolling stage in either direction.
+ const pannable=()=>stage.scrollWidth>stage.clientWidth+1||stage.scrollHeight>stage.clientHeight+1
  function fit(){
   const ratio=Math.min(stage.clientWidth/w,stage.clientHeight/h)*factor
   sheet.style.width=w*ratio+'px';sheet.style.height=h*ratio+'px'
@@ -230,16 +232,49 @@ function mountPaper(stage){
    const image=sheet.firstChild
    image.style.cssText='width:'+nw*ratio+'px;left:'+(-left*ratio)+'px;top:'+(-top*ratio)+'px'
   }
+  stage.classList.toggle('canPan',pannable())
  }
  function change(n){
   let x=(stage.scrollLeft+stage.clientWidth/2)/stage.scrollWidth,y=(stage.scrollTop+stage.clientHeight/2)/stage.scrollHeight
   factor=Math.min(5,Math.max(1,n));fit()
   stage.scrollTo(x*stage.scrollWidth-stage.clientWidth/2,y*stage.scrollHeight-stage.clientHeight/2)
  }
+ const toggle=()=>change(factor===1?2.4:1)
  $('minus').onclick=()=>change(factor/1.4);$('plus').onclick=()=>change(factor*1.4);$('reset').onclick=()=>change(1)
- if(original)sheet.ondblclick=()=>change(factor===1?2.4:1)
+ if(original)sheet.ondblclick=()=>{if(Date.now()-dragEnded<350||Date.now()-touchAt<600)return;toggle()}
+ // Drag to pan: move the stage's own scroll position, so the browser clamps it at the sheet edges.
+ stage.ondragstart=e=>e.preventDefault()
+ function down(e){
+  if(e.pointerType==='mouse'&&e.button!==0||!e.isPrimary)return
+  drag={id:e.pointerId,type:e.pointerType,x:e.clientX,y:e.clientY,l:stage.scrollLeft,t:stage.scrollTop,moved:false,pan:pannable()}
+ }
+ function move(e){
+  if(!drag||e.pointerId!==drag.id)return
+  const dx=e.clientX-drag.x,dy=e.clientY-drag.y
+  if(!drag.moved){
+   if(!drag.pan||dx*dx+dy*dy<25)return // under 5px stays a click / double-tap
+   drag.moved=true;stage.classList.add('dragging')
+   try{stage.setPointerCapture(e.pointerId)}catch{}
+  }
+  e.preventDefault()
+  stage.scrollLeft=drag.l-dx;stage.scrollTop=drag.t-dy
+ }
+ function up(e){
+  if(!drag||e.pointerId!==drag.id)return
+  const d=drag;drag=null;stage.classList.remove('dragging')
+  if(e.type==='pointercancel')return
+  if(d.moved){dragEnded=Date.now();return}
+  if(d.type==='touch'){
+   touchAt=Date.now()
+   if(touchAt-tap.t<350&&Math.hypot(e.clientX-tap.x,e.clientY-tap.y)<30){tap.t=0;toggle()}
+   else tap={t:touchAt,x:e.clientX,y:e.clientY}
+  }
+ }
+ stage.addEventListener('pointerdown',down);stage.addEventListener('pointermove',move);stage.addEventListener('pointerup',up);stage.addEventListener('pointercancel',up)
+ // A drag that ends over a room must not also select it.
+ stage.addEventListener('click',e=>{if(Date.now()-dragEnded<120){e.stopPropagation();e.preventDefault()}},true)
  const observer=new ResizeObserver(fit);observer.observe(stage);fit()
- disposePlan=()=>{observer.disconnect();disposePlan=()=>{}}
+ disposePlan=()=>{observer.disconnect();stage.removeEventListener('pointerdown',down);stage.removeEventListener('pointermove',move);stage.removeEventListener('pointerup',up);stage.removeEventListener('pointercancel',up);disposePlan=()=>{}}
 }
 
 

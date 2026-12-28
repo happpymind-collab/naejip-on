@@ -83,7 +83,10 @@ dialog .moneyLabel .moneyInput input[type=number]{margin:0;padding-right:45px;ap
 #stage.view2D .flatPlan{display:block;filter:none;padding:0}
 .roomHit{cursor:pointer}.roomHit:hover{fill:#109f851a;stroke:#028771;stroke-width:.8}
 #sourceBox{overflow:hidden;position:relative}
-#sourceBox img{position:absolute;max-width:none;cursor:zoom-in}
+#sourceBox img{position:absolute;max-width:none;cursor:zoom-in;user-select:none;-webkit-user-select:none;-webkit-user-drag:none}
+#stage.canPan{cursor:grab;touch-action:none;user-select:none;-webkit-user-select:none}
+#stage.canPan #sourceBox img,#stage.canPan>.flatPlan,#stage.canPan .roomHit{cursor:grab}
+#stage.canPan.dragging,#stage.canPan.dragging *{cursor:grabbing!important}
 .controls .active{background:#087e72;color:white}
 .floor .tabs button.soft{background:#0c7369;color:white}
 .floorGrid aside .box{border:1px solid #d7e8df}
