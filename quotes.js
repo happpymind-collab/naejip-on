@@ -4,9 +4,6 @@ const QUOTE_CATS=['이사','입주청소','줄눈','탄성코트','중문','사�
 const SHARE_URL='https://happpymind-collab.github.io/naejip-on/'
 let quotes=[],quoteFilter='전체',quoteToastTimer=null
 
-function trackEvent(name,params){
- try{ if(typeof window.gtag==='function') window.gtag('event',name,params||{}) }catch(e){}
-}
 
 function quoteId(){return 'q'+Date.now().toString(36)+Math.floor(Math.random()*900+100)}
 function loadQuotes(){
@@ -37,10 +34,11 @@ function quoteStats(){
 function setQuoteFilter(c){quoteFilter=c;render()}
 function resetQuoteFilter(){quoteFilter='전체'}
 
+function dialQuote(el){const tel=String(el?.dataset.tel||'').replace(/[^\d+]/g,'');if(tel.replace(/\D/g,'').length>=7)location.href='tel:'+tel}
 function quoteCard(q){
  const tel=String(q.contact||'').replace(/[^\d+]/g,'')
  const contact=tel.replace(/\D/g,'').length>=7
-  ?'<a class="qContact" href="tel:'+esc(tel)+'">'+icon('phone',15)+' '+esc(q.contact)+'</a>'
+  ?'<button type="button" class="qContact" onclick="dialQuote(this)" data-tel="'+esc(tel)+'">'+icon('phone',15)+' '+esc(q.contact)+'</button>'
   :(q.contact?'<p class="qContact">'+icon('phone',15)+' '+esc(q.contact)+'</p>':'')
  return '<article class="card qCard'+(q.confirmed?' confirmed':'')+'">'+
   '<div class="row wrap qTop"><span class="pill">'+esc(q.cat)+'</span>'+(q.confirmed?'<span class="pill qOk">✓ 확정</span>':'')+'</div>'+
@@ -74,7 +72,7 @@ function quotesPage(){
    '<div class="qStats">'+
     '<div><small>등록 업체</small><b>'+st.count+'곳</b></div>'+
     '<div><small>확정</small><b>'+st.confirmed+'건</b></div>'+
-    '<div><small>확정 견적 합계</small><b>'+koreanWon(st.total*10000)+'</b></div>'+
+    '<div><small>선택한 업체 비용 합계</small><b>'+koreanWon(st.total*10000)+'</b></div>'+
    '</div>'+
    '<p class="qRef">'+esc(ref)+'</p>'+
    '<div class="chips qChips">'+cats.map(c=>{
@@ -96,19 +94,19 @@ function toggleQuoteConfirm(id){
  else{
   quotes.forEach(x=>{if(x.cat===q.cat)x.confirmed=false})
   q.confirmed=true
-  trackEvent('quote_confirm',{category:q.cat,amount:q.amount})
  }
- storeQuotes();render()
+ if(storeQuotes()){analyticsSaveComplete('quotes');if(q.confirmed)trackEvent('quote_confirm');render()}else{loadQuotes();render()}
 }
 
 function deleteQuote(id){
  const q=quotes.find(x=>x.id===id);if(!q)return
  if(!confirm('['+q.name+'] 견적을 삭제할까요?'))return
  quotes=quotes.filter(x=>x.id!==id)
- if(storeQuotes())render()
+ if(storeQuotes()){analyticsSaveComplete('quotes');render()}else{loadQuotes();render()}
 }
 
 function quoteEdit(id){
+ analyticsForm('견적 수정')
  const q=quotes.find(x=>x.id===id)
  const cur=q||{cat:quoteFilter!=='전체'?quoteFilter:'이사',name:'',amount:'',memo:'',contact:'',confirmed:false}
  const html=select('카테고리','cat',QUOTE_CATS,cur.cat)+
@@ -134,80 +132,104 @@ function quoteEdit(id){
   if(data.confirmed)quotes.forEach(x=>{if(x.cat===data.cat&&x.id!==q?.id)x.confirmed=false})
   if(q)Object.assign(q,data)
   else quotes.push({id:quoteId(),created:Date.now(),...data})
-  if(!storeQuotes())return
-  if(!q)trackEvent('quote_add',{category:data.cat,amount:data.amount})
-  if(data.confirmed&&!was)trackEvent('quote_confirm',{category:data.cat,amount:data.amount})
+  if(!storeQuotes()){loadQuotes();return}
+  analyticsSaveComplete('quotes')
+  if(!q)trackEvent('quote_add')
+  if(data.confirmed&&!was)trackEvent('quote_confirm')
   modal.close();render()
  }
- if(q)$('del').onclick=()=>{if(confirm('이 견적을 삭제할까요?')){quotes=quotes.filter(x=>x.id!==q.id);if(storeQuotes()){modal.close();render()}}}
+ if(q)$('del').onclick=()=>{if(confirm('이 견적을 삭제할까요?')){quotes=quotes.filter(x=>x.id!==q.id);if(storeQuotes()){analyticsSaveComplete('quotes');modal.close();render()}else{loadQuotes();render()}}}
  modal.showModal();modal.scrollTop=0
 }
 
 /* ---------- 내 자금·점검 요약 카드 공유 ---------- */
-function summaryData(){
+const SHARE_OPTIONS=[
+ ['unit','평형·층·동호수'],['need','입주까지 필요한 돈'],['avail','입주에 쓸 수 있는 돈'],
+ ['gap','더 필요한 돈 / 남는 돈'],['monthly','매달 모을 돈'],['quote','선택한 업체 비용 합계']
+]
+const SHARE_PROMO_LINES=['입주 전 자금 계산','평면도 확인','사전점검 체크리스트','업체 견적 비교','입주 일정 관리']
+let shareMode='personal'
+function shareOptions(){
+ return Object.fromEntries(SHARE_OPTIONS.map(([key])=>[key,!!$('shareOpt-'+key)?.checked]))
+}
+function summaryData(options=shareOptions(),mode=shareMode){
+ if(mode==='promo')return {mode,title:'내집 온',subtitle:'입주 준비를 한 곳에서',features:SHARE_PROMO_LINES.slice(),url:SHARE_URL}
  let b=null,st=null,highTodo=0
  try{b=ledger()}catch(e){}
  try{st=checkStats();highTodo=checkAllItems().filter(it=>it.sev==='중대'&&cState(it.id)!=='d'&&cState(it.id)!=='n').length}catch(e){}
- const qst=quoteStats()
- const hasFund=!!(b&&(b.need||b.available||b.total))
+ const qst=quoteStats(),hasFund=!!(b&&(b.need||b.available||b.total))
  const done=st?st.done:0,total=st?st.total:0,na=st?st.na:0
  const pct=total?Math.round(100*done/total):0
- const monthly=(b&&b.months&&b.monthly>0)?displayWon(b.monthly)+' × '+b.months+'회':(hasFund?(b.gap<=0?'불필요':'-'):'미입력')
+ const monthly=()=>b&&b.months&&b.monthly>0?displayWon(b.monthly)+' × '+b.months+'회':(hasFund?(b.gap<=0?'불필요':'-'):'미입력')
+ const warnings=[]
+ if(b?.unknown)warnings.push('대출 잔액 미입력')
+ if(b?.a?.pendingInterest)warnings.push('미정 대출 이자 제외')
+ const warning=warnings.length?'임시 계산 · '+warnings.join(' · ')+' (확인 후 사용하세요)':''
+ // Only these projected fields travel to preview, copy and canvas. Unselected values are not formatted or retained.
+ const funds=[]
+ if(options.need)funds.push({label:'입주까지 필요한 돈',value:hasFund?displayWon(b.need):'미입력'})
+ if(options.avail)funds.push({label:'입주에 쓸 돈',value:hasFund?displayWon(b.available):'미입력'})
+ if(options.gap)funds.push({label:hasFund?(b.gap>0?'더 필요한 돈':b.gap<0?'남는 돈':'더 필요한 돈 / 남는 돈'):'더 필요한 돈 / 남는 돈',value:hasFund?displayWon(Math.abs(b.gap||0)):'미입력',tone:hasFund&&b.gap>0?'warn':'ok'})
+ if(options.monthly)funds.push({label:'매달 모을 돈',value:monthly()})
  return {
-  title:s.name||complexName,
-  sub:[s.homeType?s.homeType+(s.floor?' · '+s.floor+'층':''):'',s.unit||''].filter(Boolean).join(' '),
-  dday:dd(s.end),endDate:date(s.end),demo:!!s.demo,
-  hasFund,
-  need:hasFund&&b.need?displayWon(b.need):'미입력',
-  avail:hasFund&&b.available?displayWon(b.available):'미입력',
-  gapLabel:hasFund?(b.gap>0?'부족액':b.gap<0?'여유액':'부족·여유액'):'부족·여유액',
-  gap:hasFund?displayWon(Math.abs(b.gap||0)):'미입력',
-  gapNum:hasFund?(b.gap||0):0,
-  monthly,
+  mode:'personal',title:s.name===complexName?complexName:'내 입주 준비',
+  sub:options.unit?[s.homeType?s.homeType+(s.floor?' · '+s.floor+'층':''):'',s.unit||''].filter(Boolean).join(' '):'',
+  dday:(moveDateUnconfirmed()?'예상 ':'')+dd(s.end),endDate:(moveDateUnconfirmed()?'입주일 미정 · 계산 기준 ':'')+date(s.end),demo:!!s.demo,
+  funds,warning,
   checkDone:done,checkTotal:total,checkNa:na,checkPct:pct,highTodo,
-  qCount:qst.confirmed,qTotal:qst.total,qAll:qst.count,
+  quoteLine:'확정 '+qst.confirmed+'건'+(options.quote?' · '+koreanWon(qst.total*10000):''),
   url:SHARE_URL
  }
 }
-function summaryText(){
- const x=summaryData()
+function summaryText(x=summaryData()){
+ if(x.mode==='promo')return ['🏠 '+x.title,x.subtitle,'',...x.features.map(f=>'· '+f),'','가입 없이 사용하는 무료 입주 플래너',x.url].join('\n')
  return [
   '🏠 '+x.title+' · 내집 온',
   (x.sub?x.sub+' · ':'')+'입주까지 '+x.dday+' ('+x.endDate+')'+(x.demo?' · 예시 데이터':''),
+  ...(x.warning?['⚠ '+x.warning]:[]),
+  ...(x.funds.length?['','[자금 요약]',...x.funds.map(f=>'· '+f.label+': '+f.value)]:[]),
   '',
-  '[자금 요약]',
-  '· 총 필요자금: '+x.need,
-  '· 마련 가능: '+x.avail,
-  '· '+x.gapLabel+': '+x.gap,
-  '· 월 저축액: '+x.monthly,
-  '',
-  '[사전점검] 완료 '+x.checkDone+' / '+x.checkTotal+' ('+x.checkPct+'%) · 중대 미확인 '+x.highTodo+'개',
-  '[견적 수첩] 확정 '+x.qCount+'건 · '+koreanWon(x.qTotal*10000),
+  '[사전점검] 완료 '+x.checkDone+' / '+x.checkTotal+' ('+x.checkPct+'%) · 중대 미확인 '+x.highTodo+'개'+(x.checkNa?' · 해당 없음 '+x.checkNa+'개':''),
+  '[견적 수첩] '+x.quoteLine,
   '',
   '내 집 입주 준비, 내집 온에서 무료로 확인해 보세요',
   x.url
  ].join('\n')
 }
-function shareModal(){
- const x=summaryData()
- modal.classList.remove('wide')
- modal.innerHTML='<div class="row"><h2>내 자금·점검 요약 카드</h2>'+btn(icon('close'),'modal.close()','')+'</div>'+
-  '<div class="shareCard" id="shareCard">'+
-   '<div class="shareTop"><span class="shareBrand">내집 온</span><span class="shareTag">입주 준비 요약</span></div>'+
-   '<h3 class="shareTitle">'+esc(x.title)+'</h3>'+
-   '<p class="shareSub">'+(x.sub?esc(x.sub)+' · ':'')+'입주까지 <b>'+x.dday+'</b> · '+x.endDate+(x.demo?' · 예시 데이터':'')+'</p>'+
-   '<div class="shareGrid">'+
-    '<div><small>총 필요자금</small><b>'+x.need+'</b></div>'+
-    '<div><small>마련 가능</small><b>'+x.avail+'</b></div>'+
-    '<div><small>'+x.gapLabel+'</small><b class="'+(x.gapNum>0?'warn':'ok')+'">'+x.gap+'</b></div>'+
-    '<div><small>월 저축액</small><b>'+x.monthly+'</b></div>'+
-   '</div>'+
-   '<div class="shareRow"><span>사전점검</span><b>완료 '+x.checkDone+' / '+x.checkTotal+' ('+x.checkPct+'%)</b><small>중대 미확인 '+x.highTodo+'개'+(x.checkNa?' · 해당 없음 '+x.checkNa+'개':'')+'</small><i class="shareProg"><em style="width:'+x.checkPct+'%"></em></i></div>'+
-   '<div class="shareRow"><span>견적 수첩</span><b>확정 '+x.qCount+'건 · '+koreanWon(x.qTotal*10000)+'</b></div>'+
-   '<p class="shareUrl">'+x.url.replace(/^https?:\/\//,'')+'</p>'+
-  '</div>'+
-  '<div class="row shareBtns">'+btn('카톡 텍스트 복사','copySummary()','line')+btn('이미지 저장','saveSummaryImage()','primary')+'</div>'+
+function renderShareCard(x){
+ const url='<p class="shareUrl">'+esc(x.url.replace(/^https?:\/\//,''))+'</p>'
+ const top='<div class="shareTop"><span class="shareBrand">내집 온</span><span class="shareTag">'+(x.mode==='promo'?'서비스 소개':'입주 준비 요약')+'</span></div>'
+ if(x.mode==='promo')return top+'<h3 class="shareTitle">'+esc(x.subtitle)+'</h3><div class="shareGrid">'+x.features.map(f=>'<div><b>'+esc(f)+'</b></div>').join('')+'</div><p class="shareSub">가입 없이 사용하는 무료 입주 플래너</p>'+url
+ return top+'<h3 class="shareTitle">'+esc(x.title)+'</h3>'+
+  '<p class="shareSub">'+(x.sub?esc(x.sub)+' · ':'')+'입주까지 <b>'+esc(x.dday)+'</b> · '+esc(x.endDate)+(x.demo?' · 예시 데이터':'')+'</p>'+
+  (x.warning?'<p class="shareWarning" role="note">⚠ '+esc(x.warning)+'</p>':'')+
+  (x.funds.length?'<div class="shareGrid">'+x.funds.map(f=>'<div><small>'+esc(f.label)+'</small><b class="'+(f.tone||'')+'">'+esc(f.value)+'</b></div>').join('')+'</div>':'')+
+  '<div class="shareRow"><span>사전점검</span><b>완료 '+x.checkDone+' / '+x.checkTotal+' ('+x.checkPct+'%)</b><small>중대 미확인 '+x.highTodo+'개'+(x.checkNa?' · 해당 없음 '+x.checkNa+'개':'')+'</small><i class="shareProg"><em style="width:'+x.checkPct+'%"></em></i></div>'+
+  '<div class="shareRow"><span>견적 수첩</span><b>'+esc(x.quoteLine)+'</b></div>'+url
+}
+function updateSharePreview(){
+ const card=$('shareCard');if(card)card.innerHTML=renderShareCard(summaryData())
+}
+function renderShareModal(){
+ const promo=shareMode==='promo'
+ modal.innerHTML='<div class="row"><h2>'+(promo?'내집 온 서비스 소개 카드':'내 자금·점검 요약 카드')+'</h2>'+btn(icon('close'),'modal.close()','')+'</div>'+
+  '<div class="row shareModeBtns">'+btn('개인 요약','switchShareMode(\'personal\')',promo?'line':'primary')+btn('서비스 홍보 공유','switchShareMode(\'promo\')',promo?'primary':'line')+'</div>'+
+  (promo?'<p class="muted">단지 정보, 진행률 및 개인 입력값 없이 앱을 소개하는 카드입니다.</p>':
+   '<fieldset class="sharePrivacy"><legend>공개할 항목만 선택하세요</legend><p>동호수와 금액은 기본적으로 숨겨집니다. 선택한 항목만 복사·이미지에 포함됩니다.</p>'+
+    SHARE_OPTIONS.map(([key,label])=>'<label><input type="checkbox" id="shareOpt-'+key+'" onchange="updateSharePreview()">'+esc(label)+'</label>').join('')+'</fieldset>')+
+  '<div class="shareCard" id="shareCard"></div>'+
+  '<div class="row shareBtns">'+btn(promo?'홍보 텍스트 복사':'카톡 텍스트 복사','copySummary()','line')+btn(promo?'홍보 이미지 저장':'이미지 저장','saveSummaryImage()','primary')+'</div>'+
   '<div class="shareToast" id="shareToast" hidden></div>'
+ updateSharePreview()
+}
+function switchShareMode(mode){
+ shareMode=mode==='promo'?'promo':'personal'
+ renderShareModal()
+}
+function shareModal(){
+ shareMode='personal'
+ modal.classList.remove('wide')
+ renderShareModal()
  modal.showModal();modal.scrollTop=0
 }
 function shareToastMsg(msg){
@@ -217,15 +239,15 @@ function shareToastMsg(msg){
 }
 function copySummary(){
  const text=summaryText()
- trackEvent('share_copy',{method:'text'})
- const done=ok=>shareToastMsg(ok?'요약 텍스트를 복사했어요. 카톡에 붙여넣기 하세요.':'복사하지 못했어요. 화면의 내용을 길게 눌러 복사해 주세요.')
+ const done=ok=>{if(ok)trackEvent('share_copy');shareToastMsg(ok?'요약 텍스트를 복사했어요. 카톡에 붙여넣기 하세요.':'복사하지 못했어요. 화면의 내용을 길게 눌러 복사해 주세요.')}
  const fallback=()=>{
+  let ta
   try{
-   const ta=document.createElement('textarea');ta.value=text;ta.setAttribute('readonly','')
+   ta=document.createElement('textarea');ta.value=text;ta.setAttribute('readonly','')
    ta.style.cssText='position:fixed;left:-9999px;top:0;opacity:0'
    modal.append(ta);ta.focus();ta.select();ta.setSelectionRange(0,text.length)
-   const ok=document.execCommand('copy');ta.remove();done(ok)
-  }catch(e){done(false)}
+   const ok=document.execCommand('copy');done(ok)
+  }catch(e){done(false)}finally{if(ta)ta.remove()}
  }
  if(navigator.clipboard&&window.isSecureContext)navigator.clipboard.writeText(text).then(()=>done(true),fallback)
  else fallback()
@@ -245,61 +267,59 @@ function drawSummaryCard(c,x){
  g.fillStyle='rgba(9,169,142,.08)';g.beginPath();g.arc(40,H-40,300,0,Math.PI*2);g.fill()
  // 머리글
  t('내집 온',56,116,44,'800','#0b7d6c')
- t('입주 준비 요약',W-56,114,28,'700','#42706b','right')
- // 단지명 · 평형 · D-day
- fit(x.title,56,222,968,62,'800','#0f2d35')
- const sub=[x.sub,'입주까지 '+x.dday,x.endDate,x.demo?'예시 데이터':''].filter(Boolean).join(' · ')
- fit(sub,56,284,968,30,'600','#406463')
- // 자금 카드
- shadow(true);g.fillStyle='#ffffff';rr(56,330,968,486,36);g.fill();shadow(false)
- g.strokeStyle='#e7eef0';g.lineWidth=2
- g.beginPath();g.moveTo(96,330+243);g.lineTo(984,330+243);g.stroke()
- g.beginPath();g.moveTo(540,330+40);g.lineTo(540,330+446);g.stroke()
- const cells=[
-  [x.need,'총 필요자금','#0f2d35'],
-  [x.avail,'마련 가능','#0f2d35'],
-  [x.gap,x.gapLabel,x.gapNum>0?'#c2571c':'#0b8a72'],
-  [x.monthly,'월 저축액','#0f2d35']
- ]
- cells.forEach((cell,i)=>{
-  const cx=i%2?576:96,ly=i<2?330+70:330+70+243
-  t(cell[1],cx,ly,28,'600','#6a7d85')
-  fit(cell[0],cx,ly+66,420,46,'800',cell[2],'left',22)
- })
- // 사전점검 카드
- shadow(true);g.fillStyle='#ffffff';rr(56,838,968,250,36);g.fill();shadow(false)
- t('사전점검',96,906,30,'700','#42655f')
- fit('완료 '+x.checkDone+' / '+x.checkTotal+' ('+x.checkPct+'%)',984,906,580,34,'800','#0f2d35','right',20)
- rr(96,940,888,20,10);g.fillStyle='#e5eef0';g.fill()
- if(x.checkPct>0){
-  g.save();rr(96,940,888,20,10);g.clip()
-  const pg=g.createLinearGradient(96,0,984,0);pg.addColorStop(0,'#09a98e');pg.addColorStop(1,'#46c9a8')
-  g.fillStyle=pg;g.fillRect(96,940,888*x.checkPct/100,20);g.restore()
+ t(x.mode==='promo'?'서비스 소개':'입주 준비 요약',W-56,114,28,'700','#42706b','right')
+ if(x.mode==='promo'){
+  fit(x.subtitle,56,255,968,62,'800','#0f2d35')
+  x.features.forEach((f,i)=>{const y=330+i*143;shadow(true);g.fillStyle='#fff';rr(56,y,968,120,28);g.fill();shadow(false);t('✓',96,y+77,44,'800','#0b8a72');fit(f,166,y+77,818,40,'800','#0f2d35')})
+ }else{
+  fit(x.title,56,222,968,62,'800','#0f2d35')
+  const sub=[x.sub,'입주까지 '+x.dday,x.endDate,x.demo?'예시 데이터':''].filter(Boolean).join(' · ')
+  fit(sub,56,284,968,30,'600','#406463')
+  let y=330
+  if(x.warning){g.fillStyle='#fff7e8';rr(56,y,968,90,20);g.fill();fit('⚠ '+x.warning,80,y+55,920,32,'700','#9d4a1b','left',19);y+=106}
+  const rows=Math.ceil(x.funds.length/2)
+  if(rows){
+   const h=rows*160
+   shadow(true);g.fillStyle='#fff';rr(56,y,968,h,30);g.fill();shadow(false)
+   x.funds.forEach((f,i)=>{
+    const cx=i%2?576:96,ly=y+45+Math.floor(i/2)*160
+    t(f.label,cx,ly,28,'600','#6a7d85');fit(f.value,cx,ly+61,420,42,'800',f.tone==='warn'?'#c2571c':f.tone==='ok'?'#0b8a72':'#0f2d35','left',22)
+   })
+   y+=h+22
+  }
+  shadow(true);g.fillStyle='#fff';rr(56,y,968,218,36);g.fill();shadow(false)
+  t('사전점검',96,y+56,30,'700','#42655f')
+  fit('완료 '+x.checkDone+' / '+x.checkTotal+' ('+x.checkPct+'%)',984,y+56,580,34,'800','#0f2d35','right',20)
+  rr(96,y+83,888,20,10);g.fillStyle='#e5eef0';g.fill()
+  if(x.checkPct>0){
+   g.save();rr(96,y+83,888,20,10);g.clip()
+   const pg=g.createLinearGradient(96,0,984,0);pg.addColorStop(0,'#09a98e');pg.addColorStop(1,'#46c9a8')
+   g.fillStyle=pg;g.fillRect(96,y+83,888*x.checkPct/100,20);g.restore()
+  }
+  t('중대 미확인 '+x.highTodo+'개',96,y+175,32,'700',x.highTodo?'#c2571c':'#0b8a72')
+  if(x.checkNa)t('해당 없음 '+x.checkNa+'개',984,y+175,28,'600','#6a7d85','right')
+  y+=240
+  shadow(true);g.fillStyle='#fff';rr(56,y,968,124,30);g.fill();shadow(false)
+  t('견적 수첩',96,y+78,30,'700','#42655f')
+  fit(x.quoteLine,984,y+78,580,34,'800','#0f2d35','right',20)
  }
- t('중대 미확인 '+x.highTodo+'개',96,1040,32,'700',x.highTodo?'#c2571c':'#0b8a72')
- if(x.checkNa)t('해당 없음 '+x.checkNa+'개',984,1040,28,'600','#6a7d85','right')
- // 견적 수첩 카드
- shadow(true);g.fillStyle='#ffffff';rr(56,1114,968,124,30);g.fill();shadow(false)
- t('견적 수첩',96,1192,30,'700','#42655f')
- fit('확정 '+x.qCount+'건 · '+koreanWon(x.qTotal*10000),984,1192,580,34,'800','#0f2d35','right',20)
- // 안내
  t(x.url.replace(/^https?:\/\//,''),W/2,1296,28,'700','#0b7d6c','center')
- t('가입 없이 내 폰에 저장되는 무료 입주 플래너',W/2,1332,22,'600','#64808a','center')
+ t('가입 없이 사용하는 무료 입주 플래너',W/2,1332,22,'600','#64808a','center')
 }
 
 function saveSummaryImage(){
- trackEvent('share_image',{method:'png'})
  try{
   const x=summaryData()
   const c=document.createElement('canvas');c.width=1080;c.height=1350
   drawSummaryCard(c,x)
-  const fname='내집 온 요약-'+today()+'.png'
+  const fname=(x.mode==='promo'?'내집 온 소개':'내집 온 요약')+'-'+today()+'.png'
   const save=blob=>{
-   const a=document.createElement('a')
+   try{const a=document.createElement('a')
    if(blob)a.href=URL.createObjectURL(blob);else a.href=c.toDataURL('image/png')
+   if(!a.href||a.href==='data:,')throw Error('image encoding failed')
    a.download=fname;document.body.append(a);a.click();a.remove()
    if(blob)setTimeout(()=>URL.revokeObjectURL(a.href),30000)
-   shareToastMsg('요약 카드 이미지를 저장했어요.')
+   trackEvent('share_image');shareToastMsg('요약 카드 이미지 다운로드를 시작했어요.')}catch(e){shareToastMsg('이미지를 만들지 못했어요.')}
   }
   if(c.toBlob)c.toBlob(b=>save(b),'image/png');else save(null)
  }catch(e){shareToastMsg('이미지를 만들지 못했어요.')}

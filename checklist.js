@@ -1,5 +1,5 @@
 // 사전점검 체크리스트: 15개 구역 + 132P 전용(침실 3·추가 욕실) + 전문 업체 기준 누락 항목
-const CHECK_SEV={중대:['high','🔴 중대'],기능:['mid','🟡 기능'],경미:['low','🟢 경미']}
+const CHECK_SEV={중대:['high','🔴 중대한 문제'],기능:['mid','🟡 작동 확인'],경미:['low','🟢 가벼운 문제']}
 function _ci(id,title,how,sev,tool,core){return {id,title,how,sev,tool:tool||'일반',core:!!core}}
 function _bed(prefix,cores){
  const c=n=>cores.includes(n)
@@ -183,12 +183,12 @@ function checkSections(){return CHECK_SECTIONS.filter(sec=>!sec.only132||checkSh
 function checkAllItems(){const a=[];checkSections().forEach(sec=>sec.items.forEach(it=>a.push(it)));return a}
 function cCustom(){return s.checks||[]}
 function cState(id){return s.checkStates?.[id]||''}
-function checkSet(id,v){
+function checkSet(id,v,onSuccess){
  if(!s.checkStates)s.checkStates={}
  if(v)s.checkStates[id]=v;else delete s.checkStates[id]
- save()
+ save(onSuccess)
 }
-function checkToggle(id,on){if(on&&cState(id)!=='d')trackEvent('check_done',{item:id});checkSet(id,on?'d':'')}
+function checkToggle(id,on){const newlyDone=on&&cState(id)!=='d';checkSet(id,on?'d':'',newlyDone?()=>trackEvent('check_done'):null)}
 function checkNa(id){checkSet(id,cState(id)==='n'?'':'n')}
 function checkSetMode(m){checkMode=m;drawCheck()}
 function checkSetFilter(f){checkFilter=f;drawCheck()}
@@ -204,7 +204,7 @@ function checkStats(){
 }
 function checkBadges(it){
  const [c,l]=CHECK_SEV[it.sev]||[]
- return (l?'<span class="cb '+c+'">'+l+'</span>':'')+(it.tool==='장비'?'<span class="cb tool">장비 필요</span>':'')
+ return (l?'<span class="cb '+c+'">'+l+'</span>':'')+(it.tool==='장비'?'<span class="cb tool">측정 도구 필요</span>':'')
 }
 function checkItemHtml(it,custom=false){
  const st=cState(it.id),done=st==='d',na=st==='n'
@@ -273,7 +273,7 @@ function checkCardInner(){
   '<div class="checkFilters">'+
    '<input type="search" class="checkSearch" placeholder="항목·점검 방법 검색" aria-label="점검 항목 검색" value="'+esc(checkQuery)+'" oninput="checkSearch(this.value)">'+
    '<div class="chips">'+[['all','전체'],['todo','미점검'],['done','완료'],['na','해당 없음']].map(([k,l])=>chip(checkFilter===k,l,'checkSetFilter(\''+k+'\')')).join('')+'</div>'+
-   '<div class="chips">'+chip(checkSev==='','등급 전체','checkSetSev(\'\')')+['중대','기능','경미'].map(k=>chip(checkSev===k,CHECK_SEV[k][1],'checkSetSev(\''+k+'\')')).join('')+chip(checkSev==='장비','🔧 장비 필요','checkSetSev(\'장비\')')+'</div>'+
+   '<div class="chips">'+chip(checkSev==='','등급 전체','checkSetSev(\'\')')+['중대','기능','경미'].map(k=>chip(checkSev===k,CHECK_SEV[k][1],'checkSetSev(\''+k+'\')')).join('')+chip(checkSev==='장비','🔧 측정 도구 필요','checkSetSev(\'장비\')')+'</div>'+
   '</div>'+
   '<div class="checkProg" aria-label="전체 진행률"><i style="width:'+pct+'%"></i></div>'+
   '<div id="checkList">'+checkListHtml()+'</div>'
@@ -301,8 +301,7 @@ function checkBulk(sid){
  if(!s.checkStates)s.checkStates={}
  const prev={};ids.forEach(id=>{prev[id]=s.checkStates[id]||'';s.checkStates[id]='d'})
  lastBulk={ids,prev}
- save()
- trackEvent('check_done',{bulk:true,section:sid,count:ids.length})
+ save(()=>trackEvent('check_done',{bulk:true}))
  checkToast(sec.title+' · '+ids.length+'개 완료',true)
 }
 function undoBulk(){

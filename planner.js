@@ -79,32 +79,35 @@ function amounts(c=s.calc||{},tasks=s.tasks,taxOptions=s.taxOptions||[]){
  const base=Math.max(0,total+Math.round((+c.adjust||0)*10000)+sum(taxOptions.map(toWon)))
  const tax=taxes(base,+c.area,c.homes,c.regulated),end=c.payoff||s.end,cut=c.cut||end
  let lines=tasks.filter(t=>t.k===1).map(t=>{
-  let principal=Math.round(Math.min(t.loan??t.amount,t.amount)*10000),rate=t.rate??+c.rate,start=t.draw||t.date
-  return {title:t.title,principal,start,rate,late:interest(principal,rate,start,cut<end?cut:end),direct:interest(principal,rate,start>cut?start:cut,end),repaid:t.done?principal:0}
+  let principal=Math.round(Math.min(t.loan??t.amount,t.amount)*10000),rate=t.rate??+c.rate,start=t.draw||t.date||''
+  const pending=principal>0&&(!start||!Number.isFinite(Date.parse(start))||!Number.isFinite(rate)||((t.rate==null)&&(c.rate==null||c.rate==='')));
+  return {title:t.title,principal,start,rate,pending,late:pending?0:interest(principal,rate,start,cut<end?cut:end),direct:pending?0:interest(principal,rate,start>cut?start:cut,end),repaid:t.done?principal:0}
  })
  let late=sum(lines.map(l=>l.late)),direct=sum(lines.map(l=>l.direct)),principal=sum(lines.map(l=>l.repaid))
  let f=[...s.fund]
  if(c.autoTax)f[0]=tax.total/10000
  if(c.autoLoan)f[1]=(late+direct)/10000
- return {base,tax,lines,late,direct,f,principal:c.autoLoan?principal:0}
+ return {base,tax,lines,late,direct,f,pendingInterest:!!c.autoLoan&&lines.some(l=>l.pending),principal:c.autoLoan?principal:0}
 }
 function summaryCard(){
  let c=s.calc||{},a=amounts()
  return '<section class="card calc"><div class="row"><h2>입주 비용 자동 계산</h2>'+btn('계산 설정','calculator()','soft')+'</div><div class="metrics">'+
- [['취득 관련 세금 · '+(c.autoTax?'자동 계산':'직접 입력'),won(toWon(a.f[0]))],['중도금 후불이자',c.autoLoan?won(a.late):'금리 설정'],['이후 직접 납부 이자',c.autoLoan?won(a.direct):'금리 설정']].map(([name,v])=>btn('<small>'+name+'</small><b>'+v+'</b>','calculator()','metric')).join('')+'</div>'+
- '<p class="muted">'+(c.autoLoan?'납부 완료된 중도금의 대출 원금 '+won(a.principal)+'을 상환 필요액에 포함했습니다. 새로 받을 주담대에 중도금 대출을 갚는 금액도 포함하세요.':'중도금 일정에서 실행일과 대출액을 가져옵니다. 회차별로 수정할 수 있어요.')+'</p></section>'
+ [['취득 관련 세금 · '+(c.autoTax?'자동 계산':'직접 입력'),won(toWon(a.f[0]))],['입주할 때 낼 중도금 이자',c.autoLoan?won(a.late):'금리 설정'],['입주 가능일부터 은행에 낼 이자',c.autoLoan?won(a.direct):'금리 설정']].map(([name,v])=>btn('<small>'+name+'</small><b>'+v+'</b>','calculator()','metric')).join('')+'</div>'+
+ '<p class="muted">'+(a.pendingInterest?'대출받는 날짜나 금리를 모르는 중도금 이자는 뺀 임시 계산입니다. ': '')+(c.autoLoan?'이미 낸 중도금 중 대출받은 돈 '+won(a.principal)+'을 갚을 돈에 넣었습니다. 새로 받을 주택담보대출에는 기존 중도금 대출을 갚을 돈도 포함하세요.':'등록한 중도금 납부 날짜와 금액을 기준으로 계산합니다. 각 회차의 실제 대출 정보를 수정할 수 있어요.')+'</p></section>'
 }
 function calculator(){
  let c=s.calc||{},loans=s.tasks.filter(t=>t.k===1),yes=(k,text,v)=>'<label class="check"><input type="checkbox" name="'+k+'" '+(v?'checked':'')+'>'+text+'</label>'
- form('입주 비용 계산', '<div class="box muted">일정과 연동되는 예상액입니다. 자동 계산을 끄면 기존 수기 금액이 적용됩니다.</div>'+
- yes('autoTax','취득세 자동 계산',c.autoTax!==false)+taxEditor(c)+
- yes('autoLoan','중도금 이자와 원금 상환 자동 계산',c.autoLoan)+
- dec('중도금 대출 연 금리 (%)','rate',c.rate??'',0,100,false)+
- '<div class="fields">'+field('입주지정기간 시작일','cut',c.cut||s.end,'date','')+field('상환일 (공란은 입주일)','payoff',c.payoff||'','date','')+'</div><p class="muted">지정기간 시작일은 최초에 입주 예정일로 가정합니다. 소캐 모집공고상 전날까지 후불이며 이후는 직접 부담입니다. 실제 통보일로 수정하세요.</p>'+
- '<details><summary>회차별 실행일 · 원금 · 금리 ('+loans.length+')</summary><small>빈칸은 납부일·납부액·공통금리를 따릅니다. 자납하거나 상환한 회차는 원금에 0을 입력하세요. 부분 상환과 기간 중 금리 변동은 미반영됩니다.</small>'+
- loans.map((t,i)=>'<h3>'+esc(t.title)+' · '+date(t.date)+' · '+money(t.amount)+'</h3>'+field('실행일','draw'+i,t.draw||'','date','')+'<div class="fields">'+dec('대출 원금 (만원)','loan'+i,t.loan??'',0,t.amount,false)+dec('연이율 (%)','rate'+i,t.rate??'',0,100,false)+'</div>').join('')+'</details><div id="interestResult"></div><small>실행일부터 상환 전날까지 단리로 일할 계산합니다. 연 365일, 윤년 366일을 적용한 추정치로 은행 약정과 실제 정산액을 확인하세요.</small>',()=>update(true),null,'자금에 반영')
+ form('입주 비용 계산', '<div class="box muted">집을 살 때 내는 세금과 중도금 대출 이자를 예상하는 화면입니다. 자동 계산을 끄면 자금 입력에서 직접 적은 금액을 사용합니다.</div>'+
+ yes('autoTax','집을 살 때 내는 세금(취득세) 자동 계산',c.autoTax!==false)+taxEditor(c)+
+ yes('autoLoan','중도금 대출 이자와 갚을 돈 자동 계산',c.autoLoan)+
+ dec('중도금 대출 금리 (1년 기준 %)','rate',c.rate??'',0,100,false)+
+ '<div class="fields">'+field('입주할 수 있는 첫날 (입주지정기간 시작일)','cut',c.cut||s.end,'date','')+field('대출을 모두 갚는 날 (비워 두면 예상 입주일)','payoff',c.payoff||'','date','')+'</div><p class="muted">입주할 수 있는 첫날을 아직 모르면 예상 입주일을 사용합니다. 소사역 롯데캐슬 공고 기준으로 그 전날까지의 이자는 입주할 때 한꺼번에 내고, 이후 이자는 은행에 직접 냅니다. 실제 날짜가 나오면 바꿔 주세요.</p>'+
+ '<details id="loanDetails"><summary>중도금 회차별 대출받은 날짜 · 금액 · 금리 ('+loans.length+')</summary><small>빈칸은 등록한 중도금 납부 날짜·금액과 위 금리를 사용합니다. 내 돈으로 냈거나 이미 전부 갚은 회차는 대출받은 금액에 0을 적으세요. 일부만 갚은 경우와 중간에 바뀐 금리는 반영되지 않습니다.</small>'+
+ loans.map((t,i)=>'<h3>'+esc(t.title)+' · '+date(t.date)+' · '+money(t.amount)+'</h3>'+field('대출받은 날짜','draw'+i,t.draw||'','date','')+'<div class="fields">'+dec('대출받은 금액 (만원)','loan'+i,t.loan??'',0,t.amount,false)+dec('이 회차 금리 (1년 기준 %)','rate'+i,t.rate??'',0,100,false)+'</div>').join('')+'</details><div id="interestResult"></div><small>대출받은 날부터 갚기 전날까지 하루 단위로 이자를 계산한 예상액입니다(일반 해 365일, 윤년 366일). 실제 낼 돈은 은행에 확인하세요.</small>',()=>update(true),null,'계산 결과 저장')
  modal.classList.add('wide')
  function update(commit=false){
+  modal.querySelectorAll('[aria-invalid=true]').forEach(el=>{el.removeAttribute('aria-invalid');el.removeAttribute('aria-describedby')})
+  modal.querySelectorAll('.loanFieldError').forEach(el=>el.remove())
   const d=Object.fromEntries(new FormData(modal.querySelector('form')))
   const autoTax=!!d.autoTax
   $('taxControls').hidden=!autoTax
@@ -118,12 +121,49 @@ function calculator(){
    return {...t,draw:d['draw'+i],rate:d['rate'+i]===''?null:+d['rate'+i],loan:d['loan'+i]===''?null:+d['loan'+i]}
   })
   let a=amounts(options,tasks),x=a.tax
-  let invalidTax=!a.base,invalidLoan=!loans.length||!d.cut||!d.rate||a.lines.some(l=>l.principal>0&&l.start>=(d.payoff||s.end))
+  const loanErrors=[]
+  const loanEnd=d.payoff||s.end
+  const loanTasks=tasks.filter(t=>t.k===1)
+  // A common rate is only needed by positive-principal rows without their own rate.
+  // Explicit 0% is a valid rate; a zero-principal row needs no interest rate.
+  const missingRates=a.lines.map((l,i)=>({l,i})).filter(({l,i})=>l.principal>0&&loanTasks[i].rate==null&&d.rate==='')
+  const allUseCommon=missingRates.length>0&&a.lines.every((l,i)=>l.principal<=0||loanTasks[i].rate==null)
+  if(!loans.length)loanErrors.push({message:'중도금 납부 일정이 없습니다. 먼저 일정 관리 → 납부 내역 편집에서 중도금 날짜와 금액을 등록하세요.'})
+  if(allUseCommon)loanErrors.push({message:'중도금 대출 금리를 입력해 주세요. 예: 연 4.2%라면 4.2를 입력하세요. 회차별로 금리가 다르면 아래 각 회차에 입력해도 됩니다.',field:'rate'})
+  if(!d.cut)loanErrors.push({message:'입주할 수 있는 첫날을 입력해 주세요. 아직 모르면 예상 입주일을 입력해 주세요.',field:'cut'})
+  if(!loanEnd||!Number.isFinite(Date.parse(loanEnd)))loanErrors.push({message:'대출을 모두 갚는 날을 입력해 주세요. 예상 입주일이 등록되어 있으면 그 날짜를 대신 사용할 수 있습니다.',field:'payoff'})
+  a.lines.forEach((l,i)=>{
+   if(l.principal<=0)return
+   if(!l.start||!Number.isFinite(Date.parse(l.start)))loanErrors.push({message:l.title+': 대출받는 날짜를 모르거나 입력하지 않았습니다. 날짜를 확인해 주세요. 대출 없이 내 돈으로 내는 회차라면 대출받은 금액에 0을 입력하세요.',field:'draw'+i,detail:true})
+   else if(loanEnd&&l.start>=loanEnd)loanErrors.push({message:l.title+': 대출받는 날짜는 대출을 갚는 날보다 앞이어야 합니다. 두 날짜를 확인해 주세요.',field:'draw'+i,detail:true})
+   if(!allUseCommon&&missingRates.some(m=>m.i===i))loanErrors.push({message:l.title+': 이 회차 금리 또는 위의 공통 대출 금리를 입력해 주세요.',field:'rate'+i,detail:true})
+   else if(!allUseCommon&&!Number.isFinite(l.rate))loanErrors.push({message:l.title+': 대출 금리를 확인해 주세요.',field:'rate'+i,detail:true})
+  })
+  let invalidTax=!a.base,invalidLoan=loanErrors.length>0
   $('taxResult').innerHTML=invalidTax?empty('전용면적과 분양대금 일정을 확인하세요.'):pair('세금 계산 기준',won(a.base))+pair('취득세 '+x.rate+'%',won(x.tax))+pair('지방교육세',won(x.edu))+pair('농어촌특별세',won(x.rural))+pair('예상 세금 합계',won(x.total))
-  $('interestResult').innerHTML=invalidLoan?empty('중도금 일정, 금리, 지정기간 시작일과 상환일을 확인하세요.'):a.lines.map(l=>pair(esc(l.title)+' · '+l.rate+'% 후불',won(l.late))).join('')+pair('후불이자 합계',won(a.late))+pair('이후 직접 납부',won(a.direct))+pair('예상 이자 합계',won(a.late+a.direct))
+  $('interestResult').innerHTML=invalidLoan?'<div class="loanHelp" role="status"><strong>'+(options.autoLoan?'계산을 아직 완료할 수 없어요':'자동 계산을 끈 상태입니다')+'</strong>'+(options.autoLoan?'<ul>'+loanErrors.map(e=>'<li>'+esc(e.message)+'</li>').join('')+'</ul><p>현재 저장한 내용은 그대로 유지됩니다. 실제 정보가 아직 없다면 자동 계산을 끄고 자금 입력에서 예상 금액 또는 확인할 수 있는 금액만 기록하세요.</p>':'<p>자금 입력에 직접 적은 금액을 사용합니다. 자동 계산을 켜려면 중도금 날짜와 금리를 준비해 주세요.</p>')+'</div>':a.lines.map(l=>pair(esc(l.title)+' · '+l.rate+'% 후불',won(l.late))).join('')+pair('입주할 때 한꺼번에 낼 이자',won(a.late))+pair('이후 은행에 직접 낼 이자',won(a.direct))+pair('예상 이자 합계',won(a.late+a.direct))
   if(!commit)return
-  if(options.autoLoan&&invalidLoan)return alert('자동 계산에 필요한 입력값과 날짜를 확인하세요.')
-  if(!options.autoTax)s.fund[0]=Number(d.taxInput);if(options.autoLoan)s.balance=null; s.calc=options;s.tasks=tasks;save();trackEvent('calc_done',{source:'calculator'})
+  if(options.autoLoan&&invalidLoan){
+   const help=$('interestResult').querySelector('.loanHelp')
+   if(loanErrors.some(e=>e.detail))$('loanDetails').open=true
+   const first=loanErrors.find(e=>e.field)
+   if(help){help.setAttribute('role','alert');help.setAttribute('tabindex','-1')}
+   const input=first&&modal.querySelector('[name="'+first.field+'"]')
+   if(input){
+    input.setAttribute('aria-invalid','true')
+    const note=document.createElement('small')
+    note.className='loanFieldError muted'
+    note.id='loanFirstError'
+    note.style.color='#733b16'
+    note.textContent=first.message
+    input.closest('label').append(note)
+    input.setAttribute('aria-describedby',note.id)
+    input.focus({preventScroll:true});input.scrollIntoView({block:'center',behavior:'instant'})
+   }else if(help){help.focus({preventScroll:true});help.scrollIntoView({block:'center',behavior:'instant'})}
+
+   return
+  }
+  if(!options.autoTax)s.fund[0]=Number(d.taxInput);if(options.autoLoan)s.balance=null; s.calc=options;s.tasks=tasks;save(()=>trackEvent('calc_done',{source:'calculator'}))
  }
  modal.querySelector('form').oninput=e=>{if(e.target.name==='rate')e.currentTarget.elements.autoLoan.checked=true;update()};update()
 }
@@ -176,17 +216,17 @@ async function scan(files,status){
 function contract(){
  const labels=['계약금 1차','계약금 2차',...dates.map((_,i)=>'중도금 '+(i+1)+'차'),'분양 잔금']
  form('소캐 계약서 가져오기','<p class="muted">'+complexName+' · '+reference+'</p><div class="box"><b>계약서 사진으로 채우기</b><p class="muted">동·호수, 주택형, 공급금액, 계약일 부분을 밝고 반듯하게 찍어 주세요. 주민번호와 서명은 가리세요. 사진과 인식 원문은 기기에서만 처리하고 저장하지 않습니다.</p><div class="flex wrap"><label class="soft">사진 촬영<input hidden type="file" accept="image/*" capture="environment" id="take"></label><label class="line">사진 선택<input hidden type="file" accept="image/*" multiple id="pick"></label></div><p id="scanStatus" class="teal">사진 없이도 주택형과 층으로 시작할 수 있어요.</p><details id="rawBox" hidden><summary>인식한 글자 확인</summary><textarea readonly rows="5" id="raw"></textarea></details></div>'+
- '<div class="fields">'+select('주택형','type',['선택',...Object.keys(homes)],'선택')+field('층','floor','','number','required min="1" max="35"')+field('동·호수 (선택)','unit','','text','maxlength="30"')+dec('총 분양가 (만원)','price','',30000)+field('계약일','start','','date')+field('입주 예정일 (직접 지정)','end','','date')+'</div><p id="hint" class="teal"></p><small>공고상 2027년 8월 입주 예정입니다. 정확한 날짜는 별도 통보되며, 계약 조건과 납부 일정은 변경될 수 있습니다.</small>'+
+ '<div class="fields">'+select('주택형','type',['선택',...Object.keys(homes)],'선택')+field('층','floor','','number','required min="1" max="35"')+field('동·호수 (선택)','unit','','text','maxlength="30"')+dec('총 분양가 (만원)','price','',30000)+field('계약일','start','','date')+field('입주일 또는 예상 계산 기준일','end','','date')+'</div><label class="check"><input type="checkbox" name="endUnconfirmed" checked>정확한 입주일 미정 (계산 기준일만 지정)</label><p id="hint" class="teal"></p><small>공고상 2027년 8월 입주 예정입니다. 정확한 날짜는 별도 통보되며, 계약 조건과 납부 일정은 변경될 수 있습니다.</small>'+
  '<div class="row wrap">'+btn('공고 기준 일정 채우기','fillPlan()','soft')+'<small>계약금 10% · 중도금 60% · 잔금 30%</small></div><div id="plan"></div><p class="muted">날짜와 금액은 계약서와 대조해 수정하세요. 실제로 납부한 회차만 체크하세요. 중도금 대출은 저장 후 계산 설정에서 입력합니다.</p>'+
  '<label class="check"><input type="checkbox" required>계약 내용과 납부 일정을 확인했습니다.</label>',d=>{
   if(!d.d0||!homes[d.type]||d.start>=d.end)return alert('주택형과 날짜를 확인하고 일정을 채워 주세요.')
   let tasks=labels.map((title,i)=>({title,k:i<2?0:i===8?2:1,date:d['d'+i],amount:+d['a'+i],done:!!d['paid'+i]}))
-  if(tasks.some((t,i)=>i&&t.date<tasks[i-1].date)&&!confirm('납부일이 회차 순서와 다릅니다. 계속할까요?'))return
+  if(tasks.filter(t=>t.date).some((t,i,a)=>i&&t.date<a[i-1].date)&&!confirm('납부일이 회차 순서와 다릅니다. 계속할까요?'))return
   if(Math.round(sum(tasks.map(t=>t.amount))*10000)!==Math.round(d.price*10000))return alert('납부 금액 합계가 분양가와 다릅니다.')
   if(!confirm('기존 분양대금 일정과 자동 계산 설정을 교체합니다. '+(s.demo?'예시 자금과 예시 일정도 초기화됩니다. ':'')+'저장할까요?'))return
   let other=s.tasks.filter(t=>t.k>=3&&(!s.demo||!['기존 집 매매 계약','입주 사전점검','이사 업체 예약','입주 및 이사'].includes(t.title)))
   if(s.demo){s.fund=Array(10).fill(0);s.options=0;s.optionPaid=0;s.taxOptions=[];s.saleDate=null};s.balance=null
-  Object.assign(s,{demo:false,name:complexName,start:d.start,end:d.end,unit:d.unit,homeType:d.type,floor:d.floor,tasks:[...tasks,...other],calc:{...defaultTax(),area:homes[d.type][0],adjust:homes[d.type][0]>85&&+d.price===quote(d.type,d.floor)?-Math.round(+d.price*454)/10000:0,autoLoan:false}})
+  Object.assign(s,{demo:false,name:complexName,start:d.start,end:d.end,endUnconfirmed:!!d.endUnconfirmed,unit:d.unit,homeType:d.type,floor:d.floor,tasks:[...tasks,...other],calc:{...defaultTax(),area:homes[d.type][0],adjust:homes[d.type][0]>85&&+d.price===quote(d.type,d.floor)?-Math.round(+d.price*454)/10000:0,autoLoan:false}})
   page=2;save()
  },null,'계약 정보 적용')
  modal.classList.add('wide')
@@ -225,7 +265,7 @@ function contract(){
   let {start,end,price,type,floor}=el
   if(!start.value||!end.value||!quote(type.value,floor.value)||+price.value<30000)return alert('주택형, 층, 분양가, 계약일, 입주 예정일을 확인하세요.')
   let ds=[start.value,plusDays(start.value,30),...dates,end.value],p=+price.value
-  $('plan').innerHTML=labels.map((t,i)=>'<div class="payRow"><label class="check"><input type="checkbox" name="paid'+i+'">'+t+'</label>'+field('납부일','d'+i,ds[i],'date')+dec('금액 (만원)','a'+i,+(i===0?3000:i===1?p/10-3000:i===8?p*.3:p/10).toFixed(4))+'</div>').join('')
+  $('plan').innerHTML=labels.map((t,i)=>'<div class="payRow"><label class="check"><input type="checkbox" name="paid'+i+'">'+t+'</label>'+field('납부일 (미정은 공란)','d'+i,i===8&&el.endUnconfirmed.checked?'':ds[i],'date','')+dec('금액 (만원)','a'+i,+(i===0?3000:i===1?p/10-3000:i===8?p*.3:p/10).toFixed(4))+'</div>').join('')
  }
 }
 function contractBar(){

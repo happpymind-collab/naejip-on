@@ -62,7 +62,7 @@ function gridPoint(lines,p){
 }
 function planLinks(type){
  const posts=planNotes[type]?.posts
- if(!posts)return '<p class="muted">132P는 치수가 적힌 자료를 찾지 못해 비율로 추정했습니다.</p>'
+ if(!posts)return '<p class="muted">132P는 길이가 적힌 도면을 찾지 못해 평면도 비율로 계산한 예상값입니다.</p>'
  return '<div class="drawingLinks">입예협 카페 자료'+posts.map((id,i)=>'<a target="_blank" rel="noopener noreferrer" href="https://cafe.naver.com/f-e/cafes/31106560/articles/'+id+'">'+['치수 평면도','상세·설비 도면','손글씨 도면'][i]+' ↗</a>').join('')+'</div>'
 }
 let chosenType='',space=0,mode='2D',disposePlan=()=>{}
@@ -79,7 +79,7 @@ function dimensions(info,i){
  const [name,x,y,u,v]=info.rooms[i],real=s.roomSizes?.[info.type]?.[name]
  const round=n=>Math.round(n*info.scale*10)*100
  const [w,d]=planNotes[info.type]?.[name]||[]
- const source=real?'직접 실측':w&&d?'도면 표기':w?'가로만 도면값':d?'세로만 도면값':'비율 추정'
+ const source=real?'직접 잰 길이':w&&d?'도면에 적힌 길이':w?'가로만 도면에 표시':d?'세로만 도면에 표시':'비율로 계산한 예상값'
  return {name,w:real?.w||w||round(u-x),d:real?.d||d||round(v-y),real:!!real,note:real?.note||'',source,approxW:!real&&!w,approxD:!real&&!d}
 }
 function sizeText(m){
@@ -126,16 +126,16 @@ function measure(){
 function floorPage(){
  const info=floorInfo(),{type,area,rooms,index}=info,d=dimensions(info,space)
  const unit=(s.homeType||'').split(' ')[0]
- return '<div role="note" class="measureWarning"><b>‘약’이 붙은 값은 추정 치수입니다.</b> 가구·가전 주문 전 반드시 현장 실측을 확인하세요.</div><section class="card floor"><div class="row wrap"><h2>소사역 롯데캐슬 더 뉴엘</h2><small>확장형 · 전용 '+area+'㎡</small></div>'+
+ return '<div role="note" class="measureWarning"><b>‘약’이 붙은 값은 추정 치수입니다.</b> 가구·가전을 주문하기 전 실제 집에서 직접 길이를 재 주세요.</div><section class="card floor"><div class="row wrap"><h2>소사역 롯데캐슬 더 뉴엘</h2><small>확장형 · 전용 '+area+'㎡</small></div>'+
  '<div class="tabs">'+floorTypes.map(t=>btn(t+(unit===t?' · 우리 집':''),"chooseFloor('"+t+"')",t===type?'soft':'')).join('')+'</div>'+
  '<div class="floorGrid"><div><div class="row wrap"><h2>'+type+'형</h2><div class="tabs">'+['2D','3D','원본'].map(v=>btn(v,"switchView('"+v+"')",v===mode?'soft':'')).join('')+'</div></div>'+
- (mode==='원본'?'':'<div class="sizeBar"><button type="button" role="switch" aria-checked="'+showPlanSizes+'" onclick="togglePlanSizes(this)">치수 표시<i></i></button><small>가로 × 세로 (m) · 약 = 추정</small></div>')+
+ (mode==='원본'?'':'<div class="sizeBar"><button type="button" role="switch" aria-checked="'+showPlanSizes+'" onclick="togglePlanSizes(this)">치수 표시<i></i></button><small>가로 × 세로 (m) · 약 = 예상 길이</small></div>')+
  '<div id="stage" class="view'+mode+(showPlanSizes?'':' hideSizes')+'">'+(mode==='2D'?flatPlan(info):mode==='원본'?sourcePlan(info):'')+'</div>'+
  (mode==='3D'?'<div class="row wrap controls"><button id="furnish">'+(furniture?'가구 숨기기':'가구 보기')+'</button><button id="heightBtn">'+(tall?'낮은 벽':'높은 벽')+'</button><div class="flex"><button id="minus">−</button><button id="plus">＋</button><button id="reset">초기화</button></div></div>':planTools())+
  '<p class="muted">'+(mode==='원본'?'분양 당시 자료입니다. 세대 구조, 옵션 안내, 동별 위치를 따로 볼 수 있습니다.':'벽과 창호, 문 방향, 가구는 참고용입니다. 실제 옵션과 좌우 대칭 여부는 원본과 현장에서 확인하세요.')+'</p>'+planLinks(type)+'</div>'+
- '<aside><div class="box"><div class="row"><h2>'+d.name+'</h2><span class="pill '+(d.real?'green':'orange')+'">'+d.source+'</span></div><div class="amount">'+sizeText(d)+' mm</div><small>가로 × 세로'+(d.real?'':' · 가구 주문 전 실측 필수')+'</small><p class="grow">'+esc(d.note)+'</p>'+btn(d.real?'실측 수정':'실측값 입력','measure()','primary')+'</div>'+
+ '<aside><div class="box"><div class="row"><h2>'+d.name+'</h2><span class="pill '+(d.real?'green':'orange')+'">'+d.source+'</span></div><div class="amount">'+sizeText(d)+' mm</div><small>가로 × 세로'+(d.real?'':' · 가구 주문 전 직접 재기 필수')+'</small><p class="grow">'+esc(d.note)+'</p>'+btn(d.real?'직접 잰 길이 수정':'직접 잰 길이 입력','measure()','primary')+'</div>'+
  '<h3>공간별 치수 <small>mm</small></h3><div class="roomList">'+rooms.map((r,i)=>{let m=dimensions(info,i);return btn(m.name+'<span>'+(m.real?'실측 ':'')+sizeText(m)+'</span>','setRoom('+i+')',space===i?'green':'')}).join('')+'</div></aside></div>'+
- '<details><summary>치수 기준과 도면 출처</summary><p>직접 입력한 실측값을 우선합니다. 실측을 삭제하면 입예협 카페 평면도에 숫자로 적힌 치수가 다시 표시됩니다. 표시가 없는 방향은 주변 치수에 맞춘 모형 비율로 추정하며, 132P는 전용면적을 기준으로 추정합니다. 추정값은 100mm 단위로 반올림합니다. 모형은 벽 두께와 꺾인 공간을 단순화했으며 실측 입력으로 변형되지 않습니다. 카페 원글은 로그인과 열람 권한이 필요할 수 있습니다.</p><a href="https://moneyinfoblog.co.kr/%EC%86%8C%EC%82%AC%EC%97%AD-%EB%A1%AF%EB%8D%B0%EC%BA%90%EC%8A%AC-%EB%8D%94-%EB%89%B4%EC%97%98-%EC%B2%AD%EC%95%BD%EC%A0%95%EB%B3%B4/" target="_blank" rel="noopener">분양 안내에 실린 타입별 평면도 ↗</a>　<a href="https://www.lottecastle.co.kr/APT/AT00401/'+(14605+index-9)+'/plane/view.do" target="_blank" rel="noopener">롯데캐슬 공식 안내 ↗</a></details></section>'
+ '<details><summary>길이 계산 방법과 도면 출처</summary><p>직접 입력한 실측값을 우선합니다. 실측을 삭제하면 입예협 카페 평면도에 숫자로 적힌 치수가 다시 표시됩니다. 표시가 없는 방향은 주변 치수에 맞춘 모형 비율로 추정하며, 132P는 전용면적을 기준으로 추정합니다. 추정값은 100mm 단위로 반올림합니다. 모형은 벽 두께와 꺾인 공간을 단순화했으며 실측 입력으로 변형되지 않습니다. 카페 원글은 로그인과 열람 권한이 필요할 수 있습니다.</p><a href="https://moneyinfoblog.co.kr/%EC%86%8C%EC%82%AC%EC%97%AD-%EB%A1%AF%EB%8D%B0%EC%BA%90%EC%8A%AC-%EB%8D%94-%EB%89%B4%EC%97%98-%EC%B2%AD%EC%95%BD%EC%A0%95%EB%B3%B4/" target="_blank" rel="noopener">분양 안내에 실린 타입별 평면도 ↗</a>　<a href="https://www.lottecastle.co.kr/APT/AT00401/'+(14605+index-9)+'/plane/view.do" target="_blank" rel="noopener">롯데캐슬 공식 안내 ↗</a></details></section>'
 }
 
 

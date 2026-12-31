@@ -308,3 +308,25 @@ dialog .whatIf{grid-template-columns:1fr 1fr}
  .shareGrid b{font-size:15.5px}
  .shareBtns button{padding:12px 6px;font-size:13px}
 }
+/* Phase 1: compact, touch-friendly dashboard, preserve the existing teal brand. */
+.phaseHero .track{width:min(100%,52%)}.phaseHero .phaseDateBtn{margin-top:16px;min-height:42px;font-size:13px}.phaseQuick{margin-top:16px}.phaseQuick>.row{align-items:flex-start}.phaseQuick h2{margin:3px 0}.phaseQuick .muted{overflow-wrap:anywhere}.phaseGrid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin-top:14px}.phaseTile{width:100%;min-height:78px;padding:12px;text-align:left;justify-content:flex-start;border:1px solid #e2ece9;border-radius:13px;background:#f6fbf9;gap:9px;min-width:0}.phaseTile>span:nth-child(2){flex:1;min-width:0}.phaseTile b,.phaseTile small{display:block;overflow-wrap:anywhere}.phaseTile b{font-size:15px}.phaseTile small{margin-top:4px;font-size:12px}.phaseTileIcon{color:#008d78;background:#e1f5ee;padding:9px;border-radius:10px;display:inline-flex}.phaseInfo{font-size:13px;margin-top:12px;color:#657383}.phaseMoveDate{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:12px;background:#edf8f5;border-radius:12px;margin-bottom:12px}.phaseMoveDate b,.phaseMoveDate small{display:block}.phaseMoveDate b{color:#007e6e}.phaseScheduleActions{display:flex;gap:8px;flex-wrap:wrap;margin-top:18px}.phaseScheduleItem{min-height:44px}.phaseSchedule .date b{font-size:16px}.phaseSchedule .pill{flex-shrink:0}.phaseScheduleActions button{min-height:44px}.phaseTile:focus-visible,.phaseSchedule button:focus-visible{outline:2px solid #008d78;outline-offset:2px}
+@media(max-width:720px){.phaseHero .track{width:100%;max-width:340px}.phaseHero .big{font-size:32px}.phaseHero h2{max-width:100%}.phaseHero p{font-size:12px}.phaseQuick{padding:16px}.phaseQuick>.row{flex-wrap:wrap}.phaseQuick>.row .primary{width:100%;min-height:44px}.phaseGrid{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}.phaseTile{padding:10px;min-height:78px}.phaseTileIcon{padding:6px}.phaseTile>svg:last-child{display:none}.phaseMoveDate{align-items:flex-start}.phaseMoveDate .line{white-space:nowrap;padding:10px}.phaseSchedule .date{width:42px}.phaseSchedule .item{gap:8px}.phaseScheduleItem{gap:7px}.phaseSchedule .pill{font-size:11px;padding:4px 6px}.phaseScheduleActions button{flex:1 1 40%}}
+@media(max-width:720px){.phaseHero .art{opacity:.54}.phaseHero .track{max-width:100%;padding:7px 0}.phaseQuick+.reportTools{margin-top:14px}.phaseTile small{font-size:12px;line-height:1.4}}
+/* 공유 카드 개인정보 공개 선택 */
+.shareModeBtns{margin-top:12px;gap:8px}
+.shareModeBtns button{flex:1;min-width:0;font-size:13px}
+.sharePrivacy{margin:12px 0 0;border:1px solid #d8eae7;border-radius:12px;padding:10px 12px;display:grid;grid-template-columns:1fr 1fr;gap:8px;min-width:0}
+.sharePrivacy legend{font-size:13px;font-weight:700;color:#0f2d35}
+.sharePrivacy p{grid-column:1/-1;color:#647b80;font-size:12px;margin:0}
+.sharePrivacy label{display:flex;align-items:center;gap:6px;font-size:12px;line-height:1.45}
+.sharePrivacy input{width:18px;height:18px;flex:0 0 18px;accent-color:#0b8a72}
+.shareWarning{background:#fff7e8;color:#9d4a1b;font-size:12px;font-weight:700;line-height:1.5;padding:10px;border-radius:10px;margin:8px 0 0}
+
+/* Clear, in-context guidance: no change to calculation inputs or storage. */
+.loanHelp{border:1px solid #edb589;border-radius:12px;background:#fff4e9;color:#733b16;padding:12px 14px;margin:12px 0;line-height:1.55;overflow-wrap:anywhere}
+.loanHelp strong{display:block;font-size:1rem;margin-bottom:6px}
+.loanHelp ul{margin:6px 0;padding-left:20px}
+.loanHelp li{margin:6px 0}
+.loanHelp p{margin:8px 0 0;font-size:.9rem}
+.loanHelp:focus{outline:2px solid #bb631c;outline-offset:2px}
+#modal input[aria-invalid=true]{border:2px solid #bb631c}
